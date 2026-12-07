@@ -50,7 +50,7 @@ lefthook.yml                     # shared base: hooks, jobs, globs, rc, assert_l
 jobs/biome.yml                   # opt-in job file: a repo adds it to its extends list
 jobs/prettier.yml                # opt-in CSS and SCSS job
 bin/githooks-install.in          # link .githooks as a GC root, lefthook install; skips in CI; @out@ substituted
-bin/githooks-coverage            # advisory: tracked file types vs base and opt-in jobs, names the tool for uncovered ones
+bin/githooks-coverage            # advisory: tracked file types and the tools that check them, opt-in state per repo
 hooks/commit-msg.sh              # conventions, see below (done)
 hooks/pre-push.sh                # branch pattern, junk/stash guard (done)
 configs/markdownlint.yaml        # line length 120, tables and code blocks exempt, MD024 siblings only
@@ -64,7 +64,7 @@ configs/biome.json               # format + recommended lint
 configs/prettier.json            # 2 spaces, 120 columns, single quotes, double quotes for YAML
 configs/prettierignore           # what the yaml job never formats: pnpm-lock.yaml
 configs/taplo.toml
-tests/run.sh, tests/commit-msg/  # fixture tests for the two scripts plus config drift checks (63 checks)
+tests/run.sh, tests/commit-msg/  # fixture tests for the hook scripts and commands plus config drift checks (67 checks)
 .forgejo/workflows/check.yml     # CI: just check and just lint on every PR and push to main
 renovate.json                    # Renovate: weekly flake.lock refresh (the tool bump) and the workflow actions
 docs/*.md                        # one doc per topic, see the docs outline below
@@ -156,14 +156,14 @@ homelab, needs the docker CLI from that repo's shell).
 ## Coverage report (`githooks-coverage`)
 
 Lefthook ignores files that match no glob, so nothing says when a repo gains a file type without a job.
-`githooks-coverage` lists the tracked extensions (`git ls-files`) with counts and marks each one: covered by
-a base job, covered by an opt-in file (`jobs/biome.yml`), or uncovered. For uncovered types it names the
-standard tool when the script knows one (go: golangci-lint, rust: rustfmt and clippy, css/html: biome,
-terraform: tofu fmt, dockerfile already covered). Always exits 0; `--summary` prints one line, which `just lint`
-shows at the end. It is a report for the developer and the maintenance signal for this package: a type that
-keeps showing up uncovered across repos gets a job and a config here. About 40 lines of sh; the known-types
-table lives in the script, the base config stays the only list of what runs, and `tests/run.sh` fails when the
-script's `base` and `optin` types differ from the extensions in the job globs.
+`githooks-coverage` lists the tracked extensions (`git ls-files`) with counts and names the tools that check each
+one. For an opt-in type it reads the repo's `lefthook.yml` and `lefthook-local.yml` to see whether the job file is
+in `extends`, and says which file to add when it is not. For a type no job covers it names the usual tool when the
+script knows one (go: golangci-lint, rust: rustfmt and clippy). Always exits 0; `--summary` prints one line, which
+`just lint` shows at the end. It is a report for the developer and the maintenance signal for this package: a type
+that keeps showing up unchecked across repos gets a job and a config here. The known-types table lives in the
+script, the base config stays the only list of what runs, and `tests/run.sh` fails when the script's `base` and
+`optin` types differ from the extensions in the job globs.
 
 ## Conventions (the two scripts)
 
@@ -214,10 +214,10 @@ are the manual usage guide:
 
 ## Verification
 
-- `tests/run.sh`: 36 commit-msg fixtures, 13 pre-push cases, 10 `githooks-coverage` status checks and 4 drift
+- `tests/run.sh`: 36 commit-msg fixtures, 13 pre-push cases, 14 `githooks-coverage` checks and 4 drift
   checks (shellcheckrc vs the shell job's `-o` list, coverage types vs the base and opt-in globs, `.editorconfig`
   vs the shipped template),
-  63 checks, run by `just test` and by `nix flake check` (sandbox: git in `nativeBuildInputs`,
+  67 checks, run by `just test` and by `nix flake check` (sandbox: git in `nativeBuildInputs`,
   `HOME=$TMPDIR`, no network). `just lint` and the flake check read the optional shellcheck checks from
   `configs/shellcheckrc` via `--rcfile`; only the shell job keeps `-o`, so a repo `.shellcheckrc` still wins.
 - CI: `.forgejo/workflows/check.yml` runs `nix flake check` and `just lint` plus `git diff --exit-code HEAD` on

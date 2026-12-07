@@ -89,13 +89,20 @@ cov() { # $1 label, $2 path, $3 expected status prefix, $4 the table row
   ext=$(printf '%s\n' "$row" | sed -n "s/^$4  *[0-9]*  *//p")
   case $ext in "$3"*) ok "coverage $1" ;; *) nok "coverage $1 (got '$ext')" ;; esac
 }
-cov "tf is base" m.tf base tf
-cov "tfvars is base" sub/v.tfvars base tfvars
+cov "tf names tofu" m.tf "tofu fmt" tf
+cov "tfvars names tofu" sub/v.tfvars "tofu fmt" tfvars
 for f in Containerfile sub/Containerfile Containerfile.dev app.Containerfile Dockerfile app.Dockerfile; do
-  cov "$f counts as dockerfile" "$f" base dockerfile
+  cov "$f counts as dockerfile" "$f" hadolint dockerfile
 done
-cov "scss names the prettier job" a.scss "opt-in (if the repo extends jobs/prettier.yml)" scss
-cov "ts names the biome job" a.ts "opt-in (if the repo extends jobs/biome.yml)" ts
+cov "scss without the opt-in names the prettier job" a.scss "nothing: add jobs/prettier.yml to extends" scss
+cov "ts without the opt-in names the biome job" a.ts "nothing: add jobs/biome.yml to extends" ts
+cov "go suggests a tool" a.go "nothing (try golangci-lint)" go
+printf 'extends: [".githooks/share/githooks/lefthook.yml", ".githooks/share/githooks/jobs/biome.yml"]\n' >lefthook.yml
+cov "ts with the opt-in names biome" b.ts biome ts
+cov "scss stays off when only biome is on" b.scss "nothing: add jobs/prettier.yml to extends" scss
+sum=$(sh "$HERE/../bin/githooks-coverage" --summary)
+case $sum in "githooks-coverage: 2 of "*" file types are not checked: "*) ok "coverage summary counts the unchecked types" ;;
+*) nok "coverage summary counts the unchecked types (got '$sum')" ;; esac
 
 printf '%s of %s checks passed\n' "$((n - fail))" "$n"
 [ "$fail" -eq 0 ]

@@ -1,28 +1,42 @@
 #!/bin/sh
-# githooks-coverage: which tracked file types are covered by the shared hooks. Advisory, always exits 0.
-#   githooks-coverage            table: extension, files, status (base | opt-in | uncovered: <tool>)
-#   githooks-coverage --summary  one line: "<n> uncovered types: ext (files) ..." or "all file types covered"
+# githooks-coverage: list the file types tracked in this repo and the tools that check them. Always exits 0.
+#   githooks-coverage            one row per type: type, files, checked by
+#   githooks-coverage --summary  one line, for the end of `just lint`
 # base and optin must match the globs in lefthook.yml and jobs/*.yml; tests/run.sh fails when they drift.
-# Files without an extension (Caddyfile, justfile, LICENSE, .gitignore) are not listed; Dockerfile,
-# Dockerfile.*, *.Dockerfile and the same three Containerfile forms count as dockerfile.
+# Files without an extension (Caddyfile, justfile, LICENSE) are not listed. Dockerfile and Containerfile in
+# all their forms count as dockerfile.
 export LC_ALL=C
 base='sh py nix yml yaml md toml tf tfvars dockerfile'
 optin='js mjs cjs ts tsx json jsonc css scss'
+tools() {
+  case $1 in
+  sh) echo "shfmt, shellcheck" ;;
+  py) echo "ruff" ;;
+  nix) echo "nixfmt, deadnix, statix" ;;
+  yml | yaml) echo "prettier, yamllint" ;;
+  md) echo "markdownlint" ;;
+  toml) echo "taplo" ;;
+  tf | tfvars) echo "tofu fmt" ;;
+  dockerfile) echo "hadolint" ;;
+  css | scss) echo "prettier" ;;
+  *) echo "biome" ;;
+  esac
+}
 suggest() {
   case $1 in
-  go) echo golangci-lint ;;
+  go) echo "golangci-lint" ;;
   rs) echo "rustfmt, clippy" ;;
-  html | vue | svelte) echo "biome (jobs/biome.yml) or prettier" ;;
-  lua) echo stylua ;;
-  kt | java) echo ktlint ;;
-  *) echo "none known" ;;
+  html | vue | svelte) echo "biome or prettier" ;;
+  lua) echo "stylua" ;;
+  kt | java) echo "ktlint" ;;
+  *) echo "" ;;
   esac
 }
 has() {
   for w in $2; do [ "$w" = "$1" ] && return 0; done
   return 1
 }
-# ignore types nothing lints: images, archives, locks, licences
+# types nothing lints: images, archives, locks, plain text
 skip='png jpg jpeg gif svg ico webp pdf zip gz tar lock txt log csv'
 
 case ${1:-} in
@@ -36,37 +50,49 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
   echo "githooks-coverage: not a git repository" >&2
   exit 0
 fi
-# -z: git quotes non-ASCII names and names with quotes or control characters ("\303\244.md"), which would
-# hide the extension; NUL-separated output is never quoted
+# an opt-in job is on when the repo's lefthook config names its file
+root=$(git rev-parse --show-toplevel)
+on() { cat "$root/lefthook.yml" "$root/lefthook-local.yml" 2>/dev/null | grep -q "jobs/$1.yml"; }
+# -z: git quotes unusual names ("\303\244.md"), which would hide the extension; NUL output is never quoted
 counts=$(git ls-files -z | tr '\0' '\n' | sed -n -e 's#.*/##' -e 's/^[Dd]ockerfile\(\..*\)\{0,1\}$/dockerfile/p' \
   -e 's/^[Cc]ontainerfile\(\..*\)\{0,1\}$/dockerfile/p' -e 's/^.\{1,\}\.[Cc]ontainerfile$/dockerfile/p' \
   -e 's/^.\{1,\}\.\([A-Za-z0-9]\{1,\}\)$/\1/p' | tr '[:upper:]' '[:lower:]' | sort | uniq -c | sort -rn)
-uncovered=''
+unchecked=''
 n=0
+total=0
 summary=${1:-}
-[ "$summary" = "--summary" ] || printf '%-12s %6s  %s\n' extension files status
+[ "$summary" = "--summary" ] || printf '%-12s %6s  %s\n' type files "checked by"
 while read -r count ext; do
   [ -n "$ext" ] || continue
   has "$ext" "$skip" && continue
+  total=$((total + 1))
   if has "$ext" "$base"; then
-    status="base"
+    by=$(tools "$ext")
   elif has "$ext" "$optin"; then
-    case $ext in
-    css | scss) status="opt-in (if the repo extends jobs/prettier.yml)" ;;
-    *) status="opt-in (if the repo extends jobs/biome.yml)" ;;
-    esac
+    case $ext in css | scss) job=prettier ;; *) job=biome ;; esac
+    if on "$job"; then
+      by=$(tools "$ext")
+    else
+      by="nothing: add jobs/$job.yml to extends"
+    fi
   else
-    status="uncovered: $(suggest "$ext")"
-    n=$((n + 1))
-    uncovered="$uncovered $ext ($count)"
+    tip=$(suggest "$ext")
+    by="nothing${tip:+ (try $tip)}"
   fi
-  [ "$summary" = "--summary" ] || printf '%-12s %6s  %s\n' "$ext" "$count" "$status"
+  case $by in
+  nothing*)
+    n=$((n + 1))
+    unchecked="$unchecked $ext ($count)"
+    ;;
+  *) ;;
+  esac
+  [ "$summary" = "--summary" ] || printf '%-12s %6s  %s\n' "$ext" "$count" "$by"
 done <<EOT
 $counts
 EOT
 if [ "$n" -eq 0 ]; then
-  echo "githooks-coverage: all file types covered"
+  echo "githooks-coverage: all $total file types are checked"
 else
-  echo "githooks-coverage: $n uncovered types:$uncovered"
+  echo "githooks-coverage: $n of $total file types are not checked:$unchecked"
 fi
 exit 0

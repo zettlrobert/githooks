@@ -36,24 +36,33 @@ Scripts without an extension match no job: name them `.sh` or add a job. Opt-in 
 | Command | What it does |
 |---|---|
 | `githooks-install` | links `.githooks` to the package (a nix GC root) and runs `lefthook install`. Idempotent. Rerun after a fresh clone, a new worktree or an update. With `CI` set it only makes the link. |
-| `githooks-coverage` | table of the tracked file types: `base`, `opt-in` or `uncovered: <suggested tool>` |
-| `githooks-coverage --summary` | one line, for the end of `just lint`. Always exits 0. |
+| `githooks-coverage` | the file types tracked in this repo and the tools that check them. Always exits 0. |
+| `githooks-coverage --summary` | one line, for the end of `just lint` |
 
-Output in this repo:
+`githooks-coverage` in this repo:
 
 ```text
-extension     files  status
-msg              36  uncovered: none known
-md                7  base
-yml               4  base
-yaml              4  base
-sh                4  base
-json              3  opt-in (if the repo extends jobs/biome.yml)
-toml              2  base
-nix               1  base
-in                1  uncovered: none known
-githooks-coverage: 2 uncovered types: msg (36) in (1)
+type          files  checked by
+msg              36  nothing
+md               10  markdownlint
+yml               4  prettier, yamllint
+yaml              4  prettier, yamllint
+sh                4  shfmt, shellcheck
+json              3  nothing: add jobs/biome.yml to extends
+toml              2  taplo
+nix               1  nixfmt, deadnix, statix
+in                2  nothing
+githooks-coverage: 3 of 9 file types are not checked: msg (36) json (3) in (2)
 ```
+
+| `checked by` | Means |
+|---|---|
+| tool names | those tools run on this type at every commit |
+| `nothing: add jobs/<job>.yml to extends` | githooks has a job for this type, but this repo hasn't turned it on |
+| `nothing (try <tool>)` | githooks has no job for this type; the named tool is the usual choice |
+| `nothing` | no job and no known tool, which is fine for fixtures and templates |
+
+gitleaks runs on every staged change, so it isn't listed per type.
 
 ## What the package holds
 
@@ -61,7 +70,7 @@ githooks-coverage: 2 uncovered types: msg (36) in (1)
 |---|---|
 | `bin/lefthook` | the hook runner |
 | `bin/` linters | shellcheck, shfmt, ruff, nixfmt, deadnix, statix, yamllint, markdownlint-cli2, taplo, hadolint, actionlint, gitleaks, biome, prettier, tofu |
-| `bin/githooks-install`, `bin/githooks-coverage` | the two commands above |
+| `bin/githooks-install`, `bin/githooks-coverage` | the commands above |
 | `share/githooks/lefthook.yml` | the shared base config every repo extends |
 | `share/githooks/jobs/biome.yml`, `jobs/prettier.yml` | the opt-in jobs |
 | `share/githooks/commit-msg.sh`, `pre-push.sh` | the convention checks |
