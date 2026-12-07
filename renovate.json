@@ -2,7 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Run by the homelab Renovate workflow (homelab/.forgejo/workflows/renovate.yml).",
-    "flake.lock pins every tool in the package, so the weekly lock file maintenance PR is the tool bump. Do not merge it before the check workflow is green: tests/integration.sh fails when the new biome needs a configs/biome.json migration (schema version, deprecated fields). Run biome migrate on the branch, then check that rules.preset is still \"recommended\"."
+    "flake.lock pins every tool in the package, so the weekly lock file maintenance PR is the tool bump. Do not merge it before the check workflow is green: tests/integration.sh fails when the new biome needs a configs/biome.json migration (schema version, deprecated fields). Run biome migrate on the branch, then check that rules.preset is still \"recommended\".",
+    "Lock file maintenance runs on Mondays: Renovate's default window (before 4am on Monday) never meets the homelab workflow's daily 06:00 run, so it would never fire."
   ],
   "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommitsDisabled"],
   "labels": ["renovate"],
@@ -12,7 +13,8 @@
   "lockFileMaintenance": {
     "enabled": true,
     "commitMessageAction": "refresh",
-    "commitMessageTopic": "the flake lock"
+    "commitMessageTopic": "the flake lock",
+    "schedule": ["* * * * 1"]
   },
   "packageRules": [
     {
