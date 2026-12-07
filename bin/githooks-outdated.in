@@ -1,0 +1,117 @@
+#!/bin/sh
+# githooks-outdated: find the repos on this machine whose githooks pin or .githooks link needs an update.
+# Reports only, changes nothing, always exits 0. The states are explained in docs/update.md.
+#   githooks-outdated [--offline] [dir...]   default dir: ~/repositories
+# A repo counts when a flake.lock under dir has a `githooks` input. The newest commit comes from
+# `git ls-remote`; without network (or with --offline) it is the newest pin found in the scan.
+# Nix replaces @jq@ with the jq path at build time.
+set -u
+export LC_ALL=C
+jq="@jq@"
+store=${NIX_STORE_DIR:-/nix/store}
+offline=0
+while [ $# -gt 0 ]; do
+  case $1 in
+  --offline) offline=1 ;;
+  -h | --help)
+    echo "usage: githooks-outdated [--offline] [dir...]"
+    exit 0
+    ;;
+  -*)
+    echo "usage: githooks-outdated [--offline] [dir...]" >&2
+    exit 0
+    ;;
+  *) break ;;
+  esac
+  shift
+done
+[ $# -gt 0 ] || set -- "$HOME/repositories"
+
+tab=$(printf '\t')
+rows=''
+# one row per repo: dir <tab> rev <tab> lastModified <tab> source url <tab> link state
+for top in "$@"; do
+  [ -d "$top" ] || {
+    echo "githooks-outdated: no such directory: $top" >&2
+    continue
+  }
+  locks=$(find "$top" \( -name .git -o -name node_modules -o -name .direnv -o -name result \) -prune \
+    -o -name flake.lock -type f -print 2>/dev/null | sort)
+  while read -r lock; do
+    [ -n "$lock" ] || continue
+    # shellcheck disable=SC2016 # $n is a jq variable, not a shell one
+    pin=$("$jq" -r '(.nodes[.root].inputs.githooks // empty) as $n | select($n | type == "string")
+      | .nodes[$n] | [.locked.rev, (.locked.lastModified | tostring),
+        (if .original.type == "github" then "https://github.com/\(.original.owner)/\(.original.repo)"
+         else (.original.url // "") end)] | join("\t")' "$lock" 2>/dev/null) || continue
+    [ -n "$pin" ] || continue
+    dir=$(dirname "$lock")
+    if [ ! -f "$dir/lefthook.yml" ]; then
+      link=unused
+    elif [ ! -L "$dir/.githooks" ] && [ ! -e "$dir/.githooks" ]; then
+      link=missing
+    elif [ ! -e "$dir/.githooks" ]; then
+      link=dangling
+    else
+      case $(readlink "$dir/.githooks") in
+      "$store"/*)
+        # githooks-install rewrites the link, so a link older than the lock means the dev shell was not
+        # entered since the lock changed
+        newer=$(find "$dir/.githooks" -prune -newer "$lock") || newer=''
+        if [ -n "$newer" ]; then link=ok; else link=stale; fi
+        ;;
+      *) link=foreign ;;
+      esac
+    fi
+    rows="$rows${dir#"$top"/}$tab$pin$tab$link
+"
+  done <<EOT
+$locks
+EOT
+done
+[ -n "$rows" ] || {
+  echo "githooks-outdated: no repo with a githooks input found in $*"
+  exit 0
+}
+
+# the newest commit: from the source each repo names, or the newest pin in the scan
+newest_pin=$(printf '%s' "$rows" | sort -t "$tab" -k3,3n | tail -1 | cut -f2)
+latest=''
+how='the newest pin found'
+if [ "$offline" -eq 0 ]; then
+  url=$(printf '%s' "$rows" | cut -f4 | grep . | sort | uniq -c | sort -rn | head -1 | sed 's/^ *[0-9]* //')
+  if [ -n "$url" ] && head=$(git ls-remote "$url" HEAD 2>/dev/null | cut -f1) && [ -n "$head" ]; then
+    latest=$head
+    how="$url"
+  else
+    how='the newest pin found (offline)'
+  fi
+fi
+[ -n "$latest" ] || latest=$newest_pin
+
+now=$(date +%s)
+need=0
+total=0
+printf '%-44s %-8s %5s  %-6s  %-9s %s\n' repo commit age pin link action
+while IFS="$tab" read -r dir rev mod _url link; do
+  [ -n "$dir" ] || continue
+  total=$((total + 1))
+  if [ "$rev" = "$latest" ]; then state=newest; else state=behind; fi
+  if [ "$state" = behind ] && [ "$link" = unused ]; then
+    action="nix flake update githooks"
+  elif [ "$state" = behind ]; then
+    action="nix flake update githooks && nix develop"
+  else
+    case $link in
+    missing | dangling | stale | foreign) action="nix develop" ;;
+    *) action="-" ;;
+    esac
+  fi
+  [ "$action" = "-" ] || need=$((need + 1))
+  days=$(((now - mod) / 86400))
+  printf '%-44s %-8s %4sd  %-6s  %-9s %s\n' "$dir" "$(printf '%.7s' "$rev")" "$days" "$state" "$link" "$action"
+done <<EOT
+$rows
+EOT
+printf 'githooks-outdated: %s of %s repos need an update; newest %.7s, from %s\n' "$need" "$total" "$latest" "$how"
+exit 0

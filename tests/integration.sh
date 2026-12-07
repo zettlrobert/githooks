@@ -267,6 +267,13 @@ if printf '%s\n' "$biome_out" | grep -q deserialize; then nok "biome.json loads 
 if printf '%s\n' "$biome_out" | grep -q noDebugger; then ok "biome runs the recommended rules"; else nok "biome runs the recommended rules"; fi
 rm -f z.js
 
+# githooks-outdated runs from the package: nix substituted the jq path, a fixture repo gets its row
+mkdir -p "$TMP/scan/r" && : >"$TMP/scan/r/lefthook.yml"
+printf '{"nodes":{"g":{"locked":{"rev":"abc1234","lastModified":0},"original":{"type":"git","url":"file:///none"}},"root":{"inputs":{"githooks":"g"}}},"root":"root","version":7}\n' \
+  >"$TMP/scan/r/flake.lock"
+logs "githooks-outdated reports a repo from the package" '^r .*newest .*missing .*nix develop' \
+  "$PKG/bin/githooks-outdated" --offline "$TMP/scan"
+
 expect "all-files run" env PATH="$PKG/bin:$PATH" "$PKG/bin/lefthook" run pre-commit --all-files --no-stage-fixed
 
 # editor and terminal: shellcheck reads the shipped shellcheckrc through ~/.config, a repo .shellcheckrc wins

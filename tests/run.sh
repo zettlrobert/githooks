@@ -104,5 +104,63 @@ sum=$(sh "$HERE/../bin/githooks-coverage" --summary)
 case $sum in "githooks-coverage: 2 of "*" file types are not checked: "*) ok "coverage summary counts the unchecked types" ;;
 *) nok "coverage summary counts the unchecked types (got '$sum')" ;; esac
 
+# --- githooks-outdated --------------------------------------------------------
+# fixture repos for every pin and link state; a local bare repo stands in for the githooks source
+OUT="$TMP/githooks-outdated"
+JQ=$(command -v jq) || JQ=jq
+sed "s#@jq@#$JQ#" "$HERE/../bin/githooks-outdated.in" >"$OUT"
+git init -q --bare "$TMP/up.git"
+git init -q "$TMP/upw" && cd "$TMP/upw" && git config user.email t@t && git config user.name t
+git commit -q --allow-empty -m "feat: one" && OLD=$(git rev-parse HEAD)
+git commit -q --allow-empty -m "feat: two" && NEW=$(git rev-parse HEAD)
+git push -q "$TMP/up.git" HEAD:main
+export NIX_STORE_DIR="$TMP/store"
+mkdir -p "$NIX_STORE_DIR/abc-githooks"
+NOW=$(date +%s)
+lock() { # $1 dir, $2 rev, $3 url
+  mkdir -p "$1"
+  printf '{"nodes":{"githooks":{"locked":{"rev":"%s","lastModified":%s},"original":{"type":"git","url":"%s"}},"root":{"inputs":{"githooks":"githooks"}}},"root":"root","version":7}\n' \
+    "$2" "$NOW" "$3" >"$1/flake.lock"
+}
+repo() { # $1 name, $2 rev, $3 link target ('' = none), $4 link mtime
+  lock "$TMP/scan/$1" "$2" "file://$TMP/up.git"
+  : >"$TMP/scan/$1/lefthook.yml"
+  if [ -n "$3" ]; then ln -s "$3" "$TMP/scan/$1/.githooks" && touch -h -t "$4" "$TMP/scan/$1/.githooks"; fi
+}
+repo current "$NEW" "$NIX_STORE_DIR/abc-githooks" 203001010000
+repo behind "$OLD" "$NIX_STORE_DIR/abc-githooks" 203001010000
+repo missing "$NEW" ""
+repo dangling "$NEW" "$NIX_STORE_DIR/gone-githooks" 203001010000
+repo foreign "$NEW" ../current/.githooks 203001010000
+repo stale "$NEW" "$NIX_STORE_DIR/abc-githooks" 202001010000
+lock "$TMP/scan/unused" "$OLD" "file://$TMP/up.git"
+mkdir -p "$TMP/scan/other" && printf '{"nodes":{"root":{"inputs":{}}},"root":"root","version":7}\n' >"$TMP/scan/other/flake.lock"
+out=$(sh "$OUT" "$TMP/scan")
+row() { # $1 repo, $2 expected pin, link and action, space-separated as printed
+  got=$(printf '%s\n' "$out" | awk -v r="$1" '$1 == r { $2 = ""; $3 = ""; $1 = ""; print }' | sed 's/^ *//')
+  if [ "$got" = "$2" ]; then ok "outdated $1"; else nok "outdated $1 (got '$got')"; fi
+}
+row current "newest ok -"
+row behind "behind ok nix flake update githooks && nix develop"
+row missing "newest missing nix develop"
+row dangling "newest dangling nix develop"
+row foreign "newest foreign nix develop"
+row stale "newest stale nix develop"
+row unused "behind unused nix flake update githooks"
+if printf '%s\n' "$out" | grep -q '^other '; then nok "outdated skips a lock without githooks"; else ok "outdated skips a lock without githooks"; fi
+case $(printf '%s\n' "$out" | tail -1) in "githooks-outdated: 6 of 7 repos need an update; newest $(printf '%.7s' "$NEW"), from file://"*)
+  ok "outdated summary names the source"
+  ;;
+*) nok "outdated summary names the source" ;; esac
+# no network: the newest pin in the scan wins and the summary says so
+sed -i.bak "s#file://$TMP/up.git#file://$TMP/nowhere.git#" "$TMP/scan/behind/flake.lock" "$TMP/scan/current/flake.lock" \
+  "$TMP/scan/missing/flake.lock" "$TMP/scan/dangling/flake.lock" "$TMP/scan/foreign/flake.lock" \
+  "$TMP/scan/stale/flake.lock" "$TMP/scan/unused/flake.lock"
+case $(sh "$OUT" "$TMP/scan" | tail -1) in *"from the newest pin found (offline)") ok "outdated falls back without network" ;;
+*) nok "outdated falls back without network" ;; esac
+case $(sh "$OUT" --offline "$TMP/scan" | tail -1) in *"from the newest pin found") ok "outdated --offline skips the network" ;;
+*) nok "outdated --offline skips the network" ;; esac
+unset NIX_STORE_DIR
+
 printf '%s of %s checks passed\n' "$((n - fail))" "$n"
 [ "$fail" -eq 0 ]

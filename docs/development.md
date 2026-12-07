@@ -12,7 +12,7 @@ Work on this repo inside `nix develop`.
 ## Layout
 
 ```text
-bin/       githooks-install (nix substitutes the package path), githooks-coverage
+bin/       githooks-install, githooks-outdated (nix fills in @out@ and @jq@), githooks-coverage
 configs/   one rule file per linter, shipped as share/githooks/*
 hooks/     commit-msg.sh, pre-push.sh
 jobs/      opt-in job files

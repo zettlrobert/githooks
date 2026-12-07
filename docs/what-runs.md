@@ -38,6 +38,7 @@ Scripts without an extension match no job: name them `.sh` or add a job. Opt-in 
 | `githooks-install` | links `.githooks` to the package (a nix GC root) and runs `lefthook install`. Idempotent. Rerun after a fresh clone, a new worktree or an update. With `CI` set it only makes the link. |
 | `githooks-coverage` | the file types tracked in this repo and the tools that check them. Always exits 0. |
 | `githooks-coverage --summary` | one line, for the end of `just lint` |
+| `githooks-outdated [dir...]` | the repos on this machine whose githooks pin or link needs an update, see [Update](update.md#find-the-repos-that-need-an-update). Always exits 0. |
 
 `githooks-coverage` in this repo:
 
@@ -70,7 +71,7 @@ gitleaks runs on every staged change, so it isn't listed per type.
 |---|---|
 | `bin/lefthook` | the hook runner |
 | `bin/` linters | shellcheck, shfmt, ruff, nixfmt, deadnix, statix, yamllint, markdownlint-cli2, taplo, hadolint, actionlint, gitleaks, biome, prettier, tofu |
-| `bin/githooks-install`, `bin/githooks-coverage` | the commands above |
+| `bin/githooks-install`, `bin/githooks-coverage`, `bin/githooks-outdated` | the commands above |
 | `share/githooks/lefthook.yml` | the shared base config every repo extends |
 | `share/githooks/jobs/biome.yml`, `jobs/prettier.yml` | the opt-in jobs |
 | `share/githooks/commit-msg.sh`, `pre-push.sh` | the convention checks |

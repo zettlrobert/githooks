@@ -51,8 +51,9 @@
             # sourced by the installed git hook stubs before they look for lefthook (GUI git, plain terminals)
             printf 'PATH=%s/bin:$PATH\n' "$out" > $share/lefthookrc
             substitute ${./bin/githooks-install.in} $out/bin/githooks-install --subst-var out
+            substitute ${./bin/githooks-outdated.in} $out/bin/githooks-outdated --subst-var-by jq ${pkgs.jq}/bin/jq
             cp ${./bin/githooks-coverage} $out/bin/githooks-coverage
-            chmod +x $out/bin/githooks-install $out/bin/githooks-coverage
+            chmod +x $out/bin/githooks-install $out/bin/githooks-coverage $out/bin/githooks-outdated
           '';
         };
     in
@@ -73,6 +74,7 @@
             {
               nativeBuildInputs = [
                 pkgs.git
+                pkgs.jq
                 (mkGithooks pkgs)
               ];
             }
@@ -96,6 +98,7 @@
           packages = [
             (mkGithooks pkgs)
             pkgs.just
+            pkgs.jq
           ];
           shellHook = "githooks-install";
         };

@@ -51,6 +51,7 @@ jobs/biome.yml                   # opt-in job file: a repo adds it to its extend
 jobs/prettier.yml                # opt-in CSS and SCSS job
 bin/githooks-install.in          # link .githooks as a GC root, lefthook install; skips in CI; @out@ substituted
 bin/githooks-coverage            # advisory: tracked file types and the tools that check them, opt-in state per repo
+bin/githooks-outdated.in         # advisory: repos on this machine whose githooks pin or link needs an update; @jq@ substituted
 hooks/commit-msg.sh              # conventions, see below (done)
 hooks/pre-push.sh                # branch pattern, junk/stash guard (done)
 configs/markdownlint.yaml        # line length 120, tables and code blocks exempt, MD024 siblings only
@@ -64,7 +65,7 @@ configs/biome.json               # format + recommended lint
 configs/prettier.json            # 2 spaces, 120 columns, single quotes, double quotes for YAML
 configs/prettierignore           # what the yaml job never formats: pnpm-lock.yaml
 configs/taplo.toml
-tests/run.sh, tests/commit-msg/  # fixture tests for the hook scripts and commands plus config drift checks (67 checks)
+tests/run.sh, tests/commit-msg/  # fixture tests for the hook scripts and commands plus config drift checks (78 checks)
 .forgejo/workflows/check.yml     # CI: just check and just lint on every PR and push to main
 renovate.json                    # Renovate: weekly flake.lock refresh (the tool bump) and the workflow actions
 docs/*.md                        # one doc per topic, see the docs outline below
@@ -165,6 +166,21 @@ that keeps showing up unchecked across repos gets a job and a config here. The k
 script, the base config stays the only list of what runs, and `tests/run.sh` fails when the script's `base` and
 `optin` types differ from the extensions in the job globs.
 
+## Update scanner (`githooks-outdated`)
+
+Each repo pins githooks on its own, so nothing says which repos fell behind. `githooks-outdated` finds every
+`flake.lock` with a `githooks` input under the given directories and reports the pin (`newest`, `behind`) and the
+`.githooks` link (`ok`, `stale`, `missing`, `dangling`, `foreign`, `unused`) with the fix. States and their effects
+are in `docs/update.md`.
+
+| Decision | Alternative rejected | Reason |
+|---|---|---|
+| Report only, print the fix | an `--update` flag | A pin bump can change formatter output, which needs `just lint` and a commit in that repo. |
+| Newest commit from `git ls-remote`, falling back to the newest pin in the scan | always the network; always local | Works offline without a flag; the summary names which one was used. |
+| `stale` = link older than `flake.lock` (`find -newer`) | `nix eval` of each dev shell | No evaluation: 20 repos scan in about 1.5 s, plus about 1 s for `git ls-remote`. The exact check is the planned `--deep`. |
+| jq by store path (`@jq@`), not in `bin/` | parse `flake.lock` with sed; jq on the package PATH | The lock is JSON. A `bin/jq` could collide with a jq in the user's profile. |
+| `NIX_STORE_DIR` for the store prefix | a hardcoded `/nix/store` | Nix's own variable, and it lets the fixture tests fake a store. |
+
 ## Conventions (the two scripts)
 
 commit-msg, first line:
@@ -208,23 +224,24 @@ are the manual usage guide:
 | `what-runs.md` | the job table with fix/check, the two hooks, the commands, the package contents |
 | `conventions.md` | each rule with one valid and one invalid example, `junk` and `stash`, what never runs the hook |
 | `configure.md` | repo override files, replacing a job by name, opt-in jobs, editor and terminal setup |
-| `update.md` | each pin and its command, this repo's Renovate PRs, the biome migration |
+| `update.md` | `githooks-outdated` and its states, each pin and its command, this repo's Renovate PRs, the biome migration |
 | `troubleshooting.md` | symptom and fix table |
 | `development.md` | recipes, layout, CI |
 
 ## Verification
 
-- `tests/run.sh`: 36 commit-msg fixtures, 13 pre-push cases, 14 `githooks-coverage` checks and 4 drift
+- `tests/run.sh`: 36 commit-msg fixtures, 13 pre-push cases, 14 `githooks-coverage` checks, 11 `githooks-outdated`
+  checks (each pin and link state, offline fallback, `--offline`) and 4 drift
   checks (shellcheckrc vs the shell job's `-o` list, coverage types vs the base and opt-in globs, `.editorconfig`
   vs the shipped template),
-  67 checks, run by `just test` and by `nix flake check` (sandbox: git in `nativeBuildInputs`,
+  78 checks, run by `just test` and by `nix flake check` (sandbox: git in `nativeBuildInputs`,
   `HOME=$TMPDIR`, no network). `just lint` and the flake check read the optional shellcheck checks from
   `configs/shellcheckrc` via `--rcfile`; only the shell job keeps `-o`, so a repo `.shellcheckrc` still wins.
 - CI: `.forgejo/workflows/check.yml` runs `nix flake check` and `just lint` plus `git diff --exit-code HEAD` on
   the homelab runner, with the same image and store volume as homelab's `check.yml`. The flake check runs
   outside `nix develop`: the image (Nix 2.28) builds with `sandbox = false`, so the dev shell's environment
   leaks into the test derivation, which then fails in `unpackPhase`. Reproduced in the image on 2026-10-24.
-- `tests/integration.sh`: 61 end-to-end checks in a consumer repo against the built package, also run by
+- `tests/integration.sh`: 62 end-to-end checks in a consumer repo against the built package, also run by
   `nix flake check`. Besides the basics it proves each shared rule change of 2026-10-15 blocks or passes as
   intended: an optional shellcheck check (SC2312), a yaml octal, an unpinned `apk add` accepted while a
   hadolint warning blocks, sibling duplicate headings, and a repo `.markdownlint-cli2.yaml` relaxing MD013. Each

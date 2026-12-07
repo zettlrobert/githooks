@@ -78,10 +78,10 @@ Repos without a flake, `just lint` and CI: see [Adopt it in a repo](docs/adopt-a
 |---|---|
 | [Adopt it in a repo](docs/adopt-a-repo.md) | flake and non-flake repos, the `just lint` recipe, CI |
 | [Where it runs](docs/where-it-runs.md) | repo dev shells, NixOS hosts and nix profiles, and which version wins |
-| [What runs](docs/what-runs.md) | the jobs per file type, the hooks, `githooks-install` and `githooks-coverage` |
+| [What runs](docs/what-runs.md) | the jobs per file type, the hooks, and the `githooks-*` commands |
 | [Conventions](docs/conventions.md) | the commit message and branch name rules |
 | [Configure](docs/configure.md) | repo overrides, opt-in jobs, the same rules in the editor |
-| [Update](docs/update.md) | bump the tools in a repo, on hosts and in this repo (Renovate) |
+| [Update](docs/update.md) | find the repos that need an update, bump the tools in a repo, on hosts and in this repo |
 | [Troubleshooting](docs/troubleshooting.md) | symptoms and fixes |
 | [Development](docs/development.md) | work on this repo: recipes, layout, tests, CI |
 | [Design](docs/design.md) | decisions and the alternatives rejected |
