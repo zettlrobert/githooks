@@ -22,7 +22,7 @@ jobs:
     env:
       XDG_CACHE_HOME: /cache/xdg # ~/.cache/nix (eval + fetcher cache) survives between runs
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # not inside `nix develop`: the image builds without a sandbox, so the dev shell's TMPDIR and stdenv
       # variables leak into the test derivation and it fails in unpackPhase ("$src or $srcs should point to ...")
       - name: nix flake check
