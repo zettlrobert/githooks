@@ -1,10 +1,9 @@
 #!/bin/sh
-# githooks-install: connect the current repo to this githooks package and install the lefthook stubs.
-#   .githooks -> this package (a symlink registered as a nix GC root, so garbage collection keeps it)
-#   lefthook install  (idempotent; re-renders the stubs when the merged config changed)
-# Run once per clone and once per git worktree (.githooks lives in the worktree). In CI only the symlink is
-# made: `lefthook run` needs no stubs, and the persisted CI store must not collect one GC root per run.
-# @out@ is substituted at build time.
+# githooks-install: hook the current repo up to this githooks package.
+#   1. Link .githooks to the package. The link is a nix GC root, so garbage collection keeps the package.
+#   2. Run `lefthook install`, which writes the git hook stubs. Safe to run again.
+# Run it once per clone and once per worktree. In CI it only makes the link: CI calls `lefthook run` itself.
+# Nix replaces @out@ with the package path at build time.
 set -eu
 pkg="@out@"
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
