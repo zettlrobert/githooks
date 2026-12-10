@@ -140,7 +140,7 @@ pre-commit, `parallel: true`, `{staged_files}` filtered by glob, formatters with
 | `*.toml` | `taplo fmt`, `taplo check` | fix, check |
 | `Dockerfile*`, `*.Dockerfile`, `Containerfile*`, `*.Containerfile` | `hadolint` | check |
 | `.forgejo/workflows/*.y*ml`, `.github/workflows/*.y*ml` | `actionlint -config-file <config>` | check |
-| `*.{js,mjs,cjs,ts,tsx,json,jsonc}` | `biome check --write --config-path <config>` | fix, check; opt-in via `jobs/biome.yml`, not in the base |
+| `*.{js,mjs,cjs,ts,tsx,json,jsonc}` | `biome check --write --no-errors-on-unmatched --config-path <config>` | fix, check; opt-in via `jobs/biome.yml`, not in the base |
 | `*.{css,scss}` | `prettier --write --config <config>` | fix; opt-in via `jobs/prettier.yml`, not in the base |
 | all staged | `gitleaks git --pre-commit --staged --no-banner -c <config>` | check |
 

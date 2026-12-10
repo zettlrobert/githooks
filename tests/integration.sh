@@ -257,6 +257,16 @@ git rm -q -f s.scss s.css
 sed -i.bak 's#^extends: .*#extends: [".githooks/share/githooks/lefthook.yml"]#' lefthook.yml
 rm -f lefthook.yml.bak && git add lefthook.yml && git commit -q -m "chore: opt out of prettier"
 
+# biome opt-in: a commit whose only matching file is one biome ignores (package-lock.json) must pass,
+# otherwise every lockfile-only commit fails with "No files were processed"
+sed -i.bak 's#^extends: .*#extends: [".githooks/share/githooks/lefthook.yml", ".githooks/share/githooks/jobs/biome.yml"]#' lefthook.yml
+rm -f lefthook.yml.bak && git add lefthook.yml && git commit -q -m "chore: opt in to biome"
+printf '{}\n' >package-lock.json && git add package-lock.json
+expect "a lockfile-only commit passes the biome job" git commit -q -m "chore: add a lockfile"
+git rm -q -f package-lock.json
+sed -i.bak 's#^extends: .*#extends: [".githooks/share/githooks/lefthook.yml"]#' lefthook.yml
+rm -f lefthook.yml.bak && git add lefthook.yml && git commit -q -m "chore: opt out of biome"
+
 # biome: the shipped config must load clean on the packaged biome. A nixpkgs bump that moves biome past the
 # $schema version, or deprecates a field, prints a deserialize diagnostic and fails here until biome.json is
 # migrated. `biome migrate` turns `recommended: true` into `preset: "none"` (2.6.8), so the rules are checked too.

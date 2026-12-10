@@ -4,5 +4,5 @@ pre-commit:
   jobs:
     - name: biome
       glob: "*.{js,mjs,cjs,ts,tsx,json,jsonc}"
-      run: biome check --write --config-path .githooks/share/githooks/biome.json {staged_files}
+      run: biome check --write --no-errors-on-unmatched --config-path .githooks/share/githooks/biome.json {staged_files}
       stage_fixed: true
