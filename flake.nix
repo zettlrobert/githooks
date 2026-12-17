@@ -46,6 +46,9 @@
             cp ${./lefthook.yml} $share/lefthook.yml
             cp ${./jobs}/*.yml $share/jobs/
             cp ${./configs}/* $share/
+            # consumers bring their own nixpkgs, so the schema version must follow the packaged biome
+            substituteInPlace $share/biome.json \
+              --replace-fail "$(grep -o 'schemas/[0-9.]*/' $share/biome.json)" "schemas/${pkgs.biome.version}/"
             cp ${./hooks}/*.sh $share/
             chmod +x $share/*.sh
             # sourced by the installed git hook stubs before they look for lefthook (GUI git, plain terminals)

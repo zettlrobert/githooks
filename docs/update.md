@@ -78,7 +78,8 @@ just check
 ## When biome needs a migration
 
 The check fails on `biome.json loads without migration notes` when the new biome deprecates something in
-`configs/biome.json` or moves past its `$schema` version. Fix it on the update branch:
+`configs/biome.json`. The build sets the `$schema` version, so a newer biome alone needs no change. Fix it on the
+update branch:
 
 ```bash
 nix develop --command biome migrate --write --config-path configs/biome.json

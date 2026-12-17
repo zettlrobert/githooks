@@ -267,9 +267,9 @@ git rm -q -f package-lock.json
 sed -i.bak 's#^extends: .*#extends: [".githooks/share/githooks/lefthook.yml"]#' lefthook.yml
 rm -f lefthook.yml.bak && git add lefthook.yml && git commit -q -m "chore: opt out of biome"
 
-# biome: the shipped config must load clean on the packaged biome. A nixpkgs bump that moves biome past the
-# $schema version, or deprecates a field, prints a deserialize diagnostic and fails here until biome.json is
-# migrated. `biome migrate` turns `recommended: true` into `preset: "none"` (2.6.8), so the rules are checked too.
+# biome: the shipped config must load clean on the packaged biome. The build sets the $schema version. A nixpkgs
+# bump that deprecates a field prints a deserialize diagnostic and fails here until biome.json is migrated.
+# `biome migrate` turns `recommended: true` into `preset: "none"` (2.6.8), so the rules are checked too.
 printf 'debugger;\n' >z.js
 biome_out=$("$PKG/bin/biome" lint --config-path "$PKG/share/githooks/biome.json" z.js 2>&1 || true)
 printf '%s\n' "$biome_out" >"$LOG"
