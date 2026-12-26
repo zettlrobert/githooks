@@ -206,7 +206,7 @@ git checkout -q p.yml
 
 printf 'a:   1\n' >u.yml
 echo more >>c.md && git add c.md
-logs "an unrelated commit skips the yaml job" 'yaml.*skip' git commit -q -m "docs: extend title"
+logs "an unrelated commit skips the yaml job" 'yaml.*no matching' git commit -q -m "docs: extend title"
 got=$(cat u.yml)
 same "and leaves an unstaged yaml file alone" "$got" "a:   1"
 rm -f u.yml
@@ -218,7 +218,7 @@ committed "the committed .tf is the formatted one" HEAD:m.tf "$want"
 committed "the committed .tfvars is the formatted one" HEAD:sub/v.tfvars "a = 1"
 printf 'a=2\n' >u.tf
 echo more >>c.md && git add c.md
-logs "an unrelated commit skips the terraform job" 'terraform.*skip' git commit -q -m "docs: extend title again"
+logs "an unrelated commit skips the terraform job" 'terraform.*no matching' git commit -q -m "docs: extend title again"
 got=$(cat u.tf)
 same "and leaves an unstaged .tf file alone" "$got" "a=2"
 rm -f u.tf
@@ -249,7 +249,7 @@ committed "the committed scss is formatted, single quotes, 2 spaces" HEAD:s.scss
 committed "the committed css is formatted too" HEAD:s.css "$want"
 printf '%s\n' "$bad_css" >u.scss
 echo more >>c.md && git add c.md
-logs "an unrelated commit skips the prettier job" 'prettier.*skip' git commit -q -m "docs: extend title once more"
+logs "an unrelated commit skips the prettier job" 'prettier.*no matching' git commit -q -m "docs: extend title once more"
 got=$(cat u.scss)
 same "and leaves an unstaged stylesheet alone" "$got" "$bad_css"
 rm -f u.scss
