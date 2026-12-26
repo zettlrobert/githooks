@@ -12,7 +12,7 @@ BRANCH_RE="^($TYPES)/([0-9]+/)?[a-z0-9._-]+\$"
 remote="$1"
 rc=0
 
-is_zero() { case $1 in *[!0]*) return 1 ;; *) return 0 ;; esac }
+is_zero() { case $1 in *[!0]*) return 1 ;; *) return 0 ;; esac; }
 
 while read -r _ lsha rref rsha; do # local ref unused
   [ -n "$rref" ] || continue
