@@ -241,7 +241,7 @@ are the manual usage guide:
   the homelab runner, with the same image and store volume as homelab's `check.yml`. The flake check runs
   outside `nix develop`: the image (Nix 2.28) builds with `sandbox = false`, so the dev shell's environment
   leaks into the test derivation, which then fails in `unpackPhase`. Reproduced in the image on 2026-10-24.
-- `tests/integration.sh`: 62 end-to-end checks in a consumer repo against the built package, also run by
+- `tests/integration.sh`: 63 end-to-end checks in a consumer repo against the built package, also run by
   `nix flake check`. Besides the basics it proves each shared rule change of 2026-10-15 blocks or passes as
   intended: an optional shellcheck check (SC2312), a yaml octal, an unpinned `apk add` accepted while a
   hadolint warning blocks, sibling duplicate headings, and a repo `.markdownlint-cli2.yaml` relaxing MD013. Each
