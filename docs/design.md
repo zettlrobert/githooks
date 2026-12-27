@@ -29,7 +29,7 @@ network at hook time. Tool versions pinned through nix, not through a second ver
 | Prettier YAML double quotes, `pnpm-lock.yaml` ignored through a shipped `prettierignore` | one setting for all file types; a lefthook `exclude` | `singleQuote` would rewrite compose files, whose idiom is `"..."`. pnpm regenerates its lockfile, so formatting it churns on every install. A lefthook `exclude` would also take the file away from yamllint. A repo `.prettierignore` still applies. |
 | Parallel read of YAML during a format is accepted | `parallel: false`; a sequential group | `actions` and homelab's `compose` job read files the `yaml` job may be writing. Only an unformatted file is exposed, and the worst case is a failed commit that passes on retry. A group would stop the documented `name: yaml` override, and `parallel: false` slows every commit. |
 | `tofu fmt` for `*.tf`, `*.tfvars`, in the base | terraform (unfree); an opt-in job | OpenTofu is free, needs no init and no network, and a job with no matching file is skipped. `core-packages` also lists opentofu; with `follows` both are one store path, so `buildEnv` sees no collision. |
-| Containerfiles run through the `dockerfile` job | a separate job | Same tool and same config. lefthook globs are case-insensitive and `*` crosses `/`, so `src/containerfile.ts` would reach hadolint, as a `dockerfile.ts` already would. No consumer has such a file. |
+| Containerfiles run through the `dockerfile` job | a separate job | Same tool and same config. lefthook globs are case-insensitive and `*` crosses `/`, so `src/containerfile.ts` matches `Containerfile.*`. An `exclude` of code and data extensions (`*.ts`, `*.json`, `*.md`, ...) keeps such files away from hadolint, which cannot parse them: stealth-fetch's `test/containerfile.test.ts` failed every commit. `glob_matcher: doublestar` would fix the matching too, but changes every job for every consumer. |
 | CSS and SCSS are opt-in, `jobs/prettier.yml` | in the base | holy-rolly-website runs its own Prettier at `printWidth` 80. `--config` overrides that, and its `prettier --check .` then fails, so it must not opt in. |
 | markdownlint-cli2 | rumdl | The standard tool and config format; rumdl is faster but at 0.2.x. Swap later if commit time suffers. |
 | nixfmt (RFC 166) | alejandra, nixpkgs-fmt | The formatter nixpkgs enforces. nixpkgs-fmt is archived. |
@@ -65,7 +65,7 @@ configs/biome.json               # format + recommended lint
 configs/prettier.json            # 2 spaces, 120 columns, single quotes, double quotes for YAML
 configs/prettierignore           # what the yaml job never formats: pnpm-lock.yaml
 configs/taplo.toml
-tests/run.sh, tests/commit-msg/  # fixture tests for the hook scripts and commands plus config drift checks (78 checks)
+tests/run.sh, tests/commit-msg/  # fixture tests for the hook scripts and commands plus config drift checks (81 checks)
 .forgejo/workflows/check.yml     # CI: just check and just lint on every PR and push to main
 renovate.json                    # Renovate: weekly flake.lock refresh (the tool bump) and the workflow actions
 docs/*.md                        # one doc per topic, see the docs outline below
@@ -234,14 +234,14 @@ are the manual usage guide:
   checks (each pin and link state, offline fallback, `--offline`) and 4 drift
   checks (shellcheckrc vs the shell job's `-o` list, coverage types vs the base and opt-in globs, `.editorconfig`
   vs the shipped template),
-  78 checks, run by `just test` and by `nix flake check` (sandbox: git in `nativeBuildInputs`,
+  81 checks, run by `just test` and by `nix flake check` (sandbox: git in `nativeBuildInputs`,
   `HOME=$TMPDIR`, no network). `just lint` and the flake check read the optional shellcheck checks from
   `configs/shellcheckrc` via `--rcfile`; only the shell job keeps `-o`, so a repo `.shellcheckrc` still wins.
 - CI: `.forgejo/workflows/check.yml` runs `nix flake check` and `just lint` plus `git diff --exit-code HEAD` on
   the homelab runner, with the same image and store volume as homelab's `check.yml`. The flake check runs
   outside `nix develop`: the image (Nix 2.28) builds with `sandbox = false`, so the dev shell's environment
   leaks into the test derivation, which then fails in `unpackPhase`. Reproduced in the image on 2026-10-24.
-- `tests/integration.sh`: 63 end-to-end checks in a consumer repo against the built package, also run by
+- `tests/integration.sh`: 66 end-to-end checks in a consumer repo against the built package, also run by
   `nix flake check`. Besides the basics it proves each shared rule change of 2026-10-15 blocks or passes as
   intended: an optional shellcheck check (SC2312), a yaml octal, an unpinned `apk add` accepted while a
   hadolint warning blocks, sibling duplicate headings, and a repo `.markdownlint-cli2.yaml` relaxing MD013. Each

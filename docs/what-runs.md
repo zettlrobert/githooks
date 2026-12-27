@@ -23,7 +23,8 @@ In parallel, on the staged files:
 (1) Plus the optional checks that catch bugs: masked exit codes, `set -e` lost in conditions, `[ ]` in bash,
 `case` without a default, unquoted `$?`.
 
-Scripts without an extension match no job: name them `.sh` or add a job. Opt-in jobs: see
+The dockerfile job skips names that end in a code or data extension, such as `containerfile.test.ts` or
+`Dockerfile.md`. Scripts without an extension match no job: name them `.sh` or add a job. Opt-in jobs: see
 [Configure](configure.md#opt-in-jobs).
 
 ## On `commit-msg` and `pre-push`
