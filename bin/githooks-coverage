@@ -54,9 +54,13 @@ fi
 root=$(git rev-parse --show-toplevel)
 on() { cat "$root/lefthook.yml" "$root/lefthook-local.yml" 2>/dev/null | grep -q "jobs/$1.yml"; }
 # -z: git quotes unusual names ("\303\244.md"), which would hide the extension; NUL output is never quoted
-counts=$(git ls-files -z | tr '\0' '\n' | sed -n -e 's#.*/##' -e 's/^[Dd]ockerfile\(\..*\)\{0,1\}$/dockerfile/p' \
-  -e 's/^[Cc]ontainerfile\(\..*\)\{0,1\}$/dockerfile/p' -e 's/^.\{1,\}\.[Cc]ontainerfile$/dockerfile/p' \
-  -e 's/^.\{1,\}\.\([A-Za-z0-9]\{1,\}\)$/\1/p' | tr '[:upper:]' '[:lower:]' | sort | uniq -c | sort -rn)
+# a code extension wins over the Dockerfile name (containerfile.test.ts is ts), as the dockerfile job's exclude
+# in lefthook.yml does; keep the two lists in step
+code='ts|tsx|mts|cts|js|mjs|cjs|jsx|json|jsonc|md|yml|yaml|toml|sh|py|nix|go|rs'
+counts=$(git ls-files -z | tr '\0' '\n' | tr '[:upper:]' '[:lower:]' | sed -n -E -e 's#.*/##' \
+  -e "s/^.+\\.($code)\$/\\1/p" -e 's/^dockerfile(\..*)?$/dockerfile/p' \
+  -e 's/^containerfile(\..*)?$/dockerfile/p' -e 's/^.+\.(dockerfile|containerfile)$/dockerfile/p' \
+  -e 's/^.+\.([a-z0-9]+)$/\1/p' | sort | uniq -c | sort -rn)
 unchecked=''
 n=0
 total=0

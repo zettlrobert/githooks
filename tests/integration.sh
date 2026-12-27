@@ -234,6 +234,12 @@ rmdir sub
 printf 'FROM alpine:3.20\nRUN apk add --no-cache curl\n' >Containerfile && git add Containerfile
 expect "a clean Containerfile is accepted" git commit -q -m "feat: add a containerfile"
 git rm -q -f Containerfile && git commit -q -m "chore: drop the containerfile"
+# source files whose name starts with dockerfile or containerfile stay away from hadolint (stealth-fetch)
+for f in test/containerfile.test.ts dockerfile.ts sub/Containerfile.mjs; do
+  mkdir -p "$(dirname "$f")" && printf 'import x from "y";\n' >"$f" && git add "$f"
+  expect "the dockerfile job skips $f" git commit -q -m "feat: add a source file"
+  git rm -q -f "$f" && git commit -q -m "chore: drop the source file"
+done
 
 bad_css='.a{color:red;content:"x"}'
 printf '%s\n' "$bad_css" >s.scss && git add s.scss

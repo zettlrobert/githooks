@@ -76,6 +76,10 @@ cov_base=$(types base)
 cov_optin=$(types optin)
 if [ -n "$base" ] && [ "$base" = "$cov_base" ]; then ok "coverage base types match lefthook.yml"; else nok "coverage base types match lefthook.yml"; fi
 if [ -n "$optin" ] && [ "$optin" = "$cov_optin" ]; then ok "coverage opt-in types match jobs/*.yml"; else nok "coverage opt-in types match jobs/*.yml"; fi
+# the dockerfile job's exclude and githooks-coverage's code list name the same extensions
+ex=$(sed -n '/^ *- name: dockerfile$/,/^ *run:/s/^ *- "\*\.{\(.*\)}"$/\1/p' "$HERE/../lefthook.yml" | tr ',' '\n' | sort)
+code=$(sed -n "s/^code='\(.*\)'$/\1/p" "$HERE/../bin/githooks-coverage" | tr '|' '\n' | sort)
+if [ -n "$ex" ] && [ "$ex" = "$code" ]; then ok "coverage code list matches the dockerfile exclude"; else nok "coverage code list matches the dockerfile exclude"; fi
 # this repo dogfoods the editorconfig template it ships
 if cmp -s "$HERE/../.editorconfig" "$HERE/../configs/editorconfig"; then ok ".editorconfig matches configs/editorconfig"; else nok ".editorconfig matches configs/editorconfig"; fi
 
@@ -94,6 +98,8 @@ cov "tfvars names tofu" sub/v.tfvars "tofu fmt" tfvars
 for f in Containerfile sub/Containerfile Containerfile.dev app.Containerfile Dockerfile app.Dockerfile; do
   cov "$f counts as dockerfile" "$f" hadolint dockerfile
 done
+cov "containerfile.test.ts counts as ts" test/containerfile.test.ts "nothing: add jobs/biome.yml to extends" ts
+cov "Dockerfile.md counts as md" docs/Dockerfile.md markdownlint md
 cov "scss without the opt-in names the prettier job" a.scss "nothing: add jobs/prettier.yml to extends" scss
 cov "ts without the opt-in names the biome job" a.ts "nothing: add jobs/biome.yml to extends" ts
 cov "go suggests a tool" a.go "nothing (try golangci-lint)" go

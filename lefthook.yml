@@ -61,6 +61,10 @@ pre-commit:
         - "{Containerfile,Containerfile.*}"
         - "**/{Containerfile,Containerfile.*}"
         - "*.Containerfile"
+      # globs are case-insensitive and `*` crosses `/`, so test/containerfile.test.ts matches Containerfile.*;
+      # keep in step with `code` in bin/githooks-coverage
+      exclude:
+        - "*.{ts,tsx,mts,cts,js,mjs,cjs,jsx,json,jsonc,md,yml,yaml,toml,sh,py,nix,go,rs}"
       run: hadolint -c .githooks/share/githooks/hadolint.yaml {staged_files}
     - name: actions
       glob: "{.forgejo,.github}/workflows/*.{yml,yaml}"
